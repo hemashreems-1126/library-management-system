@@ -83,4 +83,8 @@ def create_app(seed: bool = False) -> Flask:
     def api_books():
         return jsonify([b.to_dict() for b in library.list_books()])
 
+    @app.get("/api/stats")
+    def api_stats():
+        return jsonify(library.stats())
+
     return app

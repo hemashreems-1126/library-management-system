@@ -76,3 +76,9 @@ def test_search_filters_table(client):
 
 def test_unknown_page_returns_404(client):
     assert client.get("/does-not-exist").status_code == 404
+
+
+def test_api_stats_counts_books(client):
+    add(client)
+    data = client.get("/api/stats").get_json()
+    assert data == {"total": 1, "issued": 0, "available": 1}
