@@ -85,7 +85,7 @@ class Library:
         book = self.get_book(book_id)
         if book.is_available:
             raise LibraryError(f"'{book.title}' is not issued, so it cannot be returned.")
-        book.issued_to = None
+        # book.issued_to = None
         return book
 
     def delete_book(self, book_id: int) -> None:
