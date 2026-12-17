@@ -1,0 +1,42 @@
+# REFERENCE ONLY - Harness does not read triggers from Git automatically.
+# Create the trigger in the Harness UI (see docs/STEP_BY_STEP_GUIDE.md, Step 4),
+# or open Triggers > New Trigger > GitHub > switch to the YAML view and paste this.
+#
+# What it does: every push to main (including merging a PR) runs the
+# FULL pipeline: Build and Test, then Docker Build and Push.
+trigger:
+  name: Push to main - test and push image
+  identifier: push_to_main_test_and_push_image
+  enabled: true
+  description: Runs tests and pushes the Docker image on every push to main
+  tags: {}
+  orgIdentifier: default
+  projectIdentifier: library_management
+  pipelineIdentifier: library_management_ci
+  pipelineBranchName: <+trigger.branch>
+  source:
+    type: Webhook
+    spec:
+      type: Github
+      spec:
+        type: Push
+        spec:
+          connectorRef: github_connector
+          repoName: library-management-system
+          autoAbortPreviousExecutions: false
+          payloadConditions:
+            - key: targetBranch
+              operator: Equals
+              value: main
+          headerConditions: []
+          actions: []
+  inputYaml: |
+    pipeline:
+      identifier: library_management_ci
+      properties:
+        ci:
+          codebase:
+            build:
+              type: branch
+              spec:
+                branch: <+trigger.branch>

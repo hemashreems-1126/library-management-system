@@ -1,0 +1,115 @@
+# =====================================================================
+#  Harness CI pipeline for the Library Management System
+#
+#  Stage 1  "Build and Test"          -> runs on EVERY build (PRs + main)
+#  Stage 2  "Docker Build and Push"   -> runs ONLY for main (not for PRs)
+#                                        and ONLY if Stage 1 passed
+#
+#  These identifiers MUST match what you create in Harness:
+#    orgIdentifier      : default
+#    projectIdentifier  : library_management
+#    GitHub connector   : github_connector
+#    Docker Hub connector: dockerhub_connector
+#  No passwords or tokens are written here. They live in Harness secrets.
+# =====================================================================
+pipeline:
+  name: library-management-ci
+  identifier: library_management_ci
+  projectIdentifier: library_management
+  orgIdentifier: default
+  tags:
+    app: library-management
+  properties:
+    ci:
+      codebase:
+        connectorRef: github_connector
+        repoName: library-management-system
+        build: <+input>
+  stages:
+    # ---------------------------------------------------------------
+    - stage:
+        name: Build and Test
+        identifier: Build_and_Test
+        description: Install dependencies, run pytest, publish JUnit report
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: Run
+                  name: Install Dependencies
+                  identifier: Install_Dependencies
+                  spec:
+                    connectorRef: dockerhub_connector
+                    image: python:3.12-slim
+                    shell: Sh
+                    command: |-
+                      python --version
+                      python -m venv .venv
+                      .venv/bin/pip install --no-cache-dir -r requirements-dev.txt
+                      .venv/bin/pip list
+              - step:
+                  type: Run
+                  name: Run Unit Tests
+                  identifier: Run_Unit_Tests
+                  spec:
+                    connectorRef: dockerhub_connector
+                    image: python:3.12-slim
+                    shell: Sh
+                    command: |-
+                      mkdir -p reports
+                      .venv/bin/python -m pytest --junitxml=reports/junit.xml
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - reports/junit.xml
+    # ---------------------------------------------------------------
+    - stage:
+        name: Docker Build and Push
+        identifier: Docker_Build_and_Push
+        description: Build the image and push it to Docker Hub (main only)
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: false
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Build and Push to Docker Hub
+                  identifier: Build_and_Push_to_Docker_Hub
+                  spec:
+                    connectorRef: dockerhub_connector
+                    # Change "hemashreems" here if you use a different Docker Hub account
+                    repo: hemashreems/library-management-app
+                    tags:
+                      - latest
+                      - <+codebase.shortCommitSha>
+                    dockerfile: Dockerfile
+                    context: .
+        # Run this stage only when:
+        #   1) everything before it succeeded (tests passed), AND
+        #   2) this is NOT a pull-request build, AND
+        #   3) the branch is main.
+        # Note: for PR builds <+codebase.branch> is the PR's TARGET branch (main),
+        # which is why the "!= PR" check is needed.
+        when:
+          pipelineStatus: Success
+          condition: <+codebase.build.type> != "PR" && <+codebase.branch> == "main"

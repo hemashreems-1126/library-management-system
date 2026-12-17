@@ -1,0 +1,46 @@
+# REFERENCE ONLY - Harness does not read triggers from Git automatically.
+# Create the trigger in the Harness UI (see docs/STEP_BY_STEP_GUIDE.md, Step 4),
+# or open Triggers > New Trigger > GitHub > switch to the YAML view and paste this.
+#
+# What it does: every time a PR into main is opened / updated / reopened,
+# run the pipeline as a PR build. Only "Build and Test" runs (Docker is skipped).
+trigger:
+  name: PR to main - run tests
+  identifier: pr_to_main_run_tests
+  enabled: true
+  description: Runs unit tests for every pull request targeting main
+  tags: {}
+  orgIdentifier: default
+  projectIdentifier: library_management
+  pipelineIdentifier: library_management_ci
+  # Remote (Git-stored) pipeline: read the pipeline YAML from the PR's branch
+  pipelineBranchName: <+trigger.branch>
+  source:
+    type: Webhook
+    spec:
+      type: Github
+      spec:
+        type: PullRequest
+        spec:
+          connectorRef: github_connector
+          repoName: library-management-system
+          autoAbortPreviousExecutions: true
+          payloadConditions:
+            - key: targetBranch
+              operator: Equals
+              value: main
+          headerConditions: []
+          actions:
+            - Open
+            - Reopen
+            - Synchronize
+  inputYaml: |
+    pipeline:
+      identifier: library_management_ci
+      properties:
+        ci:
+          codebase:
+            build:
+              type: PR
+              spec:
+                number: <+trigger.prNumber>

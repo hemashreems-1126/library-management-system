@@ -1,0 +1,3 @@
+# Packages needed to TEST the app (used by the pipeline, NOT put in the Docker image)
+-r requirements.txt
+pytest==8.4.2
